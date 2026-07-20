@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Dashboard PRESUGOMEZA (Standalone)</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <style>
 :root{
   --bg:#0A2124; --card:#0F2C30; --border:#1B4045;
@@ -80,6 +81,12 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
 .toast.success{border-color:#16a34a}
 .placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;color:var(--muted);text-align:center;gap:10px}
 .placeholder i{font-size:34px;color:#1B4045}
+.miniBtn{font-size:9px;padding:3px 9px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer}
+.miniBtn.activo-turq{border-color:var(--accent);background:rgba(63,196,196,.15);color:var(--accent)}
+.miniBtn.activo-orange{border-color:var(--orange);background:rgba(240,153,123,.15);color:var(--orange)}
+.mini-stat{background:#0A2124;border-radius:8px;padding:8px;border:1px solid #16383D}
+.mini-stat .l{font-size:9px;color:var(--muted)}
+.mini-stat .v{font-size:13px;font-weight:700}
 </style>
 </head>
 <body>
@@ -137,21 +144,31 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans
     </div>
   </div>
 
-  <div class="section-title" id="tituloTabla">Proyectos en ejecución</div>
-  <div class="tabla-wrap" id="panelTabla"></div>
-
-  <div id="bloqueCronoControl" style="display:none">
-    <div class="mid-grid">
-      <div class="panel">
-        <div class="panel-title">Avance de Cronograma</div>
-        <div id="panelCronogramaResumen"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">Últimos registros de Control de Obra</div>
-        <div id="panelControlLista"></div>
-      </div>
+  <div id="bloqueCurvaS" style="display:none;margin-bottom:22px">
+    <div class="panel">
+      <div class="panel-title">Curva S — Programado vs Ejecutado</div>
+      <div id="curvaSContenido"></div>
     </div>
   </div>
+
+  <div id="bloqueCronoControl" style="display:none" class="mid-grid">
+    <div class="panel">
+      <div class="panel-title">Avance de Cronograma</div>
+      <div id="panelCronogramaResumen"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Últimos registros de Control de Obra</div>
+      <div id="panelControlObraLista"></div>
+    </div>
+  </div>
+
+  <div id="bloqueValorizaciones" style="display:none;background:var(--card);border-radius:12px;padding:16px 18px;border:1px solid var(--border);margin-bottom:22px">
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:8px">Valorizaciones <span style="background:rgba(240,153,123,.15);color:var(--orange);font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px">🔜 Próximamente</span></div>
+    <div style="font-size:11px;color:var(--muted)">Estamos preparando el cálculo automático de valorizaciones por periodo, en base al avance registrado en Control de Obra.</div>
+  </div>
+
+  <div class="section-title" id="tituloTabla">Proyectos en ejecución</div>
+  <div class="tabla-wrap" id="panelTabla"></div>
 
   <div class="section-title">Presupuestos sin actualizar</div>
   <div class="activity-list" id="panelActividad"></div>
@@ -294,34 +311,52 @@ function poblarSelector(lista){
 function onCambioSelector(){
   renderDashboard(presupuestosCache);
   var hojaSel = document.getElementById('selPresupuesto').value;
-  var bloque = document.getElementById('bloqueCronoControl');
+  var bloqueCC = document.getElementById('bloqueCronoControl');
+  var bloqueCurva = document.getElementById('bloqueCurvaS');
+  var bloqueVal = document.getElementById('bloqueValorizaciones');
   if(hojaSel){
-    bloque.style.display = 'block';
-    cargarCronogramaYControl(hojaSel);
+    bloqueCC.style.display = 'grid';
+    bloqueCurva.style.display = 'block';
+    bloqueVal.style.display = 'block';
+    var p = presupuestosCache.filter(function(x){return x.hoja===hojaSel;})[0];
+    curvaSMonedaSimbolo = (p && p.moneda) || 'S/';
+    cargarCronogramaControlYCurva(hojaSel);
   } else {
-    bloque.style.display = 'none';
+    bloqueCC.style.display = 'none';
+    bloqueCurva.style.display = 'none';
+    bloqueVal.style.display = 'none';
   }
 }
 
-function cargarCronogramaYControl(hoja){
+function cargarCronogramaControlYCurva(hoja){
   document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">Cargando...</div>';
-  document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">Cargando...</div>';
+  document.getElementById('panelControlObraLista').innerHTML = '<div class="empty-msg">Cargando...</div>';
+  document.getElementById('curvaSContenido').innerHTML = '<div class="empty-msg">Cargando...</div>';
 
   fetch(baseUrl + '?page=api&accion=cronograma&hoja=' + encodeURIComponent(hoja))
     .then(function(r){ return r.json(); })
     .then(function(r){
-      if(r.success) renderCronogramaResumen(r.tareas || []);
-      else document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">'+(r.message||'Sin cronograma')+'</div>';
+      curvaSTareasCache = (r.success ? (r.tareas||[]) : []).filter(function(t){ return t.fechaFin; });
+      renderCronogramaResumen(r.success ? (r.tareas||[]) : []);
+      dibujarCurvaS();
     })
     .catch(function(){ document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">Error cargando cronograma</div>'; });
 
   fetch(baseUrl + '?page=api&accion=control&hoja=' + encodeURIComponent(hoja))
     .then(function(r){ return r.json(); })
     .then(function(r){
-      if(r.success) renderControlLista(r.data || []);
-      else document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">'+(r.message||'Sin registros')+'</div>';
+      curvaSControlCache = r.success ? (r.data||[]) : [];
+      renderControlObraLista(curvaSControlCache);
     })
-    .catch(function(){ document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">Error cargando control de obra</div>'; });
+    .catch(function(){ document.getElementById('panelControlObraLista').innerHTML = '<div class="empty-msg">Error cargando control de obra</div>'; });
+
+  fetch(baseUrl + '?page=api&accion=historial&hoja=' + encodeURIComponent(hoja))
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      curvaSHistorialCache = r.success ? (r.data||[]) : [];
+      dibujarCurvaS();
+    })
+    .catch(function(){ curvaSHistorialCache = []; });
 }
 
 function renderCronogramaResumen(tareas){
@@ -331,20 +366,18 @@ function renderCronogramaResumen(tareas){
   var completadas = partidas.filter(function(t){ return t.estado === 'Completado'; }).length;
   var enProceso   = partidas.filter(function(t){ return t.estado === 'En proceso'; }).length;
   var retrasadas  = partidas.filter(function(t){ return t.estado === 'Retrasado'; }).length;
-  var noIniciadas = partidas.filter(function(t){ return !t.estado || t.estado === 'No iniciado'; }).length;
   var avgAvance   = partidas.reduce(function(s,t){ return s+(parseFloat(t.avance)||0); },0) / partidas.length;
   el.innerHTML =
-    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px">'
-    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Avance promedio</p><p class="value" style="font-size:18px">'+avgAvance.toFixed(1)+'%</p></div>'
-    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Completadas</p><p class="value" style="font-size:18px;color:#22c55e">'+completadas+'</p></div>'
-    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">En proceso</p><p class="value" style="font-size:18px">'+enProceso+'</p></div>'
-    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Retrasadas</p><p class="value" style="font-size:18px;color:var(--orange)">'+retrasadas+'</p></div>'
-    +'</div>'
-    +'<div style="font-size:10px;color:var(--muted)">'+noIniciadas+' partida(s) sin iniciar de '+partidas.length+' totales</div>';
+    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'
+    +'<div class="mini-stat"><div class="l">Avance promedio</div><div class="v" style="color:var(--accent)">'+avgAvance.toFixed(1)+'%</div></div>'
+    +'<div class="mini-stat"><div class="l">Completadas</div><div class="v" style="color:#22c55e">'+completadas+'</div></div>'
+    +'<div class="mini-stat"><div class="l">En proceso</div><div class="v" style="color:var(--accent)">'+enProceso+'</div></div>'
+    +'<div class="mini-stat"><div class="l">Retrasadas</div><div class="v" style="color:var(--orange)">'+retrasadas+'</div></div>'
+    +'</div>';
 }
 
-function renderControlLista(registros){
-  var el = document.getElementById('panelControlLista');
+function renderControlObraLista(registros){
+  var el = document.getElementById('panelControlObraLista');
   if(!registros.length){ el.innerHTML = '<div class="empty-msg">Sin registros de control de obra aún.</div>'; return; }
   el.innerHTML = registros.slice(0,6).map(function(r){
     var color = (parseFloat(r.avanceAcum)||0) >= 100 ? '#22c55e' : 'var(--accent)';
@@ -353,6 +386,192 @@ function renderControlLista(registros){
       +'<span style="color:'+color+';font-weight:700">'+(parseFloat(r.avanceAcum)||0).toFixed(1)+'%</span>'
       +'</div>';
   }).join('');
+}
+
+/* ══ CURVA S: PV / EV / SPI ══ */
+var curvaSGranularidad='semana', curvaSTareasCache=[], curvaSChartInstance=null, curvaSTipo='costos', curvaSFechaCorte='', curvaSControlCache=[], curvaSHistorialCache=[], curvaSMonedaSimbolo='S/';
+
+function _parseFechaDMY(s){
+  if(!s) return null;
+  var p = String(s).trim().split('/');
+  if(p.length!==3) return null;
+  var d = new Date(parseInt(p[2]), parseInt(p[1])-1, parseInt(p[0]));
+  return isNaN(d.getTime()) ? null : d;
+}
+function _bucketKeyCurvaS(fecha, gran){
+  var d = new Date(fecha);
+  if(isNaN(d.getTime())) return null;
+  if(gran==='dia') return d.toISOString().slice(0,10);
+  if(gran==='mes') return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+  var day = d.getDay()||7;
+  var monday = new Date(d); monday.setDate(d.getDate()-day+1);
+  return monday.toISOString().slice(0,10);
+}
+function _bucketLabelCurvaS(key, gran){
+  if(gran==='mes'){ var meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic']; var p2=key.split('-'); return meses[parseInt(p2[1])-1]+' '+p2[0]; }
+  var p3=key.split('-'); return p3[2]+'/'+p3[1];
+}
+function cambiarGranularidadCurvaS(g){ curvaSGranularidad = g; dibujarCurvaS(); }
+function cambiarTipoCurvaS(tp){ curvaSTipo = tp; dibujarCurvaS(); }
+function cambiarFechaCorteCurvaS(v){ curvaSFechaCorte = v; dibujarCurvaS(); }
+
+function dibujarCurvaS(){
+  var el = document.getElementById('curvaSContenido');
+  var conFecha = curvaSTareasCache;
+  if(!conFecha.length){ el.innerHTML = '<div class="empty-msg">Sin fechas en el cronograma para graficar la curva S.</div>'; return; }
+  if(!curvaSFechaCorte){ curvaSFechaCorte = new Date().toISOString().slice(0,10); }
+  try{
+  var gran = curvaSGranularidad, tipo = curvaSTipo;
+  var sim = curvaSMonedaSimbolo || 'S/';
+  var esCostos = tipo==='costos';
+
+  var mapa = {};
+  conFecha.forEach(function(t){
+    var key = _bucketKeyCurvaS(t.fechaFin, gran);
+    if(!key) return;
+    if(!mapa[key]) mapa[key] = { plan:0, real:0 };
+    mapa[key].plan += (tipo==='trabajo' ? (parseFloat(t.metrado)||0) : (parseFloat(t.parcial)||0));
+  });
+
+  var costoUnitarioPorPartida = {};
+  conFecha.forEach(function(t){
+    var m = parseFloat(t.metrado)||0;
+    costoUnitarioPorPartida[t.item] = m>0 ? (parseFloat(t.parcial)||0)/m : 0;
+  });
+
+  var historialOrdenado = curvaSHistorialCache.slice().filter(function(r){ return _parseFechaDMY(r.fecha); }).sort(function(a,b){
+    return _parseFechaDMY(a.fecha) - _parseFechaDMY(b.fecha);
+  });
+  var ultimoCant = {};
+  historialOrdenado.forEach(function(r){
+    var fechaObj = _parseFechaDMY(r.fecha);
+    var key = _bucketKeyCurvaS(fechaObj, gran);
+    if(!key) return;
+    if(!mapa[key]) mapa[key] = { plan:0, real:0 };
+    var anterior = ultimoCant[r.codPartida]||0;
+    var nuevo = parseFloat(r.cantAcumulada)||0;
+    var delta = nuevo - anterior;
+    ultimoCant[r.codPartida] = nuevo;
+    if(tipo==='trabajo'){ mapa[key].real += delta; }
+    else { mapa[key].real += delta * (costoUnitarioPorPartida[r.codPartida]||0); }
+  });
+
+  var keys = Object.keys(mapa).sort();
+  var totalPlan = conFecha.reduce(function(s,t){
+    return s + (tipo==='trabajo' ? (parseFloat(t.metrado)||0) : (parseFloat(t.parcial)||0));
+  },0) || 1;
+
+  var acumPlan=0, acumReal=0;
+  var labels=['Inicio'], planArr=[0], realArr=[0], planAbsArr=[0], realAbsArr=[0];
+  var corte = new Date(curvaSFechaCorte);
+  var planACorte = 0, planACorteAbs = 0, corteIndex = 0;
+  keys.forEach(function(k){
+    acumPlan += mapa[k].plan;
+    acumReal += mapa[k].real;
+    labels.push(_bucketLabelCurvaS(k,gran));
+    planArr.push(parseFloat((acumPlan/totalPlan*100).toFixed(1)));
+    realArr.push(parseFloat((acumReal/totalPlan*100).toFixed(1)));
+    planAbsArr.push(parseFloat(acumPlan.toFixed(2)));
+    realAbsArr.push(parseFloat(acumReal.toFixed(2)));
+    if(new Date(k) <= corte){
+      planACorte = planArr[planArr.length-1];
+      planACorteAbs = planAbsArr[planAbsArr.length-1];
+      corteIndex = labels.length-1;
+    }
+  });
+
+  var realArrChart = realArr.map(function(v,i){ return i<=corteIndex ? v : null; });
+  var realAbsArrChart = realAbsArr.map(function(v,i){ return i<=corteIndex ? v : null; });
+
+  var realFinal = realArr[realArr.length-1];
+  var realFinalAbs = realAbsArr[realAbsArr.length-1];
+  var variacion = esCostos ? (realFinalAbs - planACorteAbs).toFixed(2) : (realFinal - planACorte).toFixed(1);
+  var denomSPI = esCostos ? planACorteAbs : planACorte;
+  var numSPI = esCostos ? realFinalAbs : realFinal;
+  var spi = denomSPI>0 ? (numSPI/denomSPI) : 0;
+  var unidadTexto = esCostos ? 'Costo' : 'Trabajo';
+  var fmt = function(n){ return (parseFloat(n)||0).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+
+  var valPlanTxt = esCostos ? (sim+' '+fmt(planACorteAbs)) : (planACorte.toFixed(1)+'%');
+  var valRealTxt = esCostos ? (sim+' '+fmt(realFinalAbs)) : (realFinal.toFixed(1)+'%');
+  var valVarTxt  = esCostos ? (sim+' '+fmt(variacion)) : (variacion+'%');
+
+  el.innerHTML =
+    '<div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">'
+    + ['costos','trabajo'].map(function(tp){
+        var label = tp==='costos'?'Costos':'Trabajo';
+        return '<button class="miniBtn '+(tp===tipo?'activo-orange':'')+'" onclick="cambiarTipoCurvaS(\''+tp+'\')">'+label+'</button>';
+      }).join('')
+    + '</div>'
+    + '<div style="display:flex;gap:6px;margin-bottom:8px;align-items:center;flex-wrap:wrap">'
+    + ['dia','semana','mes'].map(function(g){
+        var label = g==='dia'?'Días':g==='semana'?'Semanas':'Meses';
+        return '<button class="miniBtn '+(g===gran?'activo-turq':'')+'" onclick="cambiarGranularidadCurvaS(\''+g+'\')">'+label+'</button>';
+      }).join('')
+    + '<label style="font-size:9px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-left:auto">Corte: <input type="date" value="'+curvaSFechaCorte+'" onchange="cambiarFechaCorteCurvaS(this.value)" style="background:#0D2A2D;border:1px solid var(--border);color:#fff;border-radius:6px;padding:2px 5px;font-size:9px"></label>'
+    + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px">'
+    + '<div class="mini-stat"><div class="l">Programado (PV)</div><div class="v" style="color:var(--muted)">'+valPlanTxt+'</div></div>'
+    + '<div class="mini-stat"><div class="l">Valor Ganado (EV)</div><div class="v" style="color:var(--accent)">'+valRealTxt+'</div></div>'
+    + '<div class="mini-stat"><div class="l">Variación</div><div class="v" style="color:'+(variacion<0?'var(--orange)':'#22c55e')+'">'+valVarTxt+'</div></div>'
+    + '<div class="mini-stat"><div class="l">SPI (eficiencia)</div><div class="v" style="color:'+(spi>=1?'#22c55e':'var(--orange)')+'">'+spi.toFixed(2)+'</div></div>'
+    + '</div>'
+    + '<div style="font-size:8px;color:var(--muted);margin-bottom:6px;font-style:italic">PV: programado según cronograma · EV: trabajo ejecutado valorizado a precio de presupuesto · SPI: eficiencia de programa (1.00 = a tiempo, &lt;1 = atrasado)</div>'
+    + '<div style="position:relative;width:100%;height:180px"><canvas id="curvaSChartStandalone"></canvas></div>';
+
+  if(curvaSChartInstance){ curvaSChartInstance.destroy(); }
+  var ctx = document.getElementById('curvaSChartStandalone');
+
+  var lineaCortePlugin = {
+    id: 'lineaCorte',
+    afterDraw: function(chart){
+      var xScale = chart.scales.x, yScale = chart.scales.y;
+      var xPos = xScale.getPixelForValue(corteIndex);
+      var cctx = chart.ctx;
+      cctx.save();
+      cctx.strokeStyle = '#F0997B';
+      cctx.setLineDash([4,3]);
+      cctx.lineWidth = 1.3;
+      cctx.beginPath();
+      cctx.moveTo(xPos, yScale.top);
+      cctx.lineTo(xPos, yScale.bottom);
+      cctx.stroke();
+      cctx.setLineDash([]);
+      cctx.fillStyle = '#F0997B';
+      cctx.font = '9px sans-serif';
+      cctx.textAlign = 'center';
+      cctx.fillText('Fecha de corte', Math.min(Math.max(xPos, 40), chart.width-40), yScale.top-6);
+      cctx.textAlign = 'left';
+      cctx.restore();
+    }
+  };
+
+  curvaSChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label:'Planificado', data: esCostos?planAbsArr:planArr, borderColor:'#6FA8AD', borderDash:[5,4], borderWidth:2, pointRadius:2, fill:false },
+        { label:'Real', data: esCostos?realAbsArrChart:realArrChart, borderColor:'#3FC4C4', backgroundColor:'rgba(63,196,196,0.12)', borderWidth:2.5, pointRadius:2, pointBackgroundColor:'#3FC4C4', fill:true, spanGaps:false }
+      ]
+    },
+    plugins: [lineaCortePlugin],
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      layout:{ padding:{ top:16 } },
+      plugins:{ legend:{ display:false } },
+      scales:{
+        y: esCostos
+          ? { beginAtZero:true, ticks:{ color:'#6FA8AD', font:{size:8}, callback:function(v){ return sim+' '+fmt(v); } }, grid:{ color:'#1B4045' } }
+          : { min:0, max:100, ticks:{ color:'#6FA8AD', font:{size:8}, callback:function(v){return v+'%';} }, grid:{ color:'#1B4045' } },
+        x:{ ticks:{ color:'#6FA8AD', font:{size:8}, maxRotation:45, minRotation:45, autoSkip:false }, grid:{ display:false } }
+      }
+    }
+  });
+  }catch(eCurva){
+    console.error('Error dibujando Curva S:', eCurva);
+    el.innerHTML = '<div class="empty-msg" style="color:var(--orange)">No se pudo graficar la Curva S (revisa que las fechas del cronograma sean válidas).</div>';
+  }
 }
 
 /* ══ RENDER (idéntico al de la versión integrada al sistema) ══ */
