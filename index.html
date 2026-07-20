@@ -280,8 +280,8 @@ function iniciarDashboard(){
 function cargarDashboard(){
   if(!sesionActual || !baseUrl) return;
   showLoading(true);
-  var endpoint = baseUrl + '?page=api&accion=presupuestos&rol=' + encodeURIComponent(sesionActual.rol||'') + '&usuario=' + encodeURIComponent(sesionActual.usuario||'');
-  fetch(endpoint)
+  var endpoint = baseUrl + '?page=api&accion=presupuestos&rol=' + encodeURIComponent(sesionActual.rol||'') + '&usuario=' + encodeURIComponent(sesionActual.usuario||'') + '&_ts=' + Date.now();
+  fetch(endpoint, {cache:'no-store'})
     .then(function(r){ return r.json(); })
     .then(function(r){
       showLoading(false);
@@ -333,7 +333,7 @@ function cargarCronogramaControlYCurva(hoja){
   document.getElementById('panelControlObraLista').innerHTML = '<div class="empty-msg">Cargando...</div>';
   document.getElementById('curvaSContenido').innerHTML = '<div class="empty-msg">Cargando...</div>';
 
-  fetch(baseUrl + '?page=api&accion=cronograma&hoja=' + encodeURIComponent(hoja))
+  fetch(baseUrl + '?page=api&accion=cronograma&hoja=' + encodeURIComponent(hoja) + '&_ts=' + Date.now(), {cache:'no-store'})
     .then(function(r){ return r.json(); })
     .then(function(r){
       curvaSTareasCache = (r.success ? (r.tareas||[]) : []).filter(function(t){ return t.fechaFin; });
@@ -342,7 +342,7 @@ function cargarCronogramaControlYCurva(hoja){
     })
     .catch(function(){ document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">Error cargando cronograma</div>'; });
 
-  fetch(baseUrl + '?page=api&accion=control&hoja=' + encodeURIComponent(hoja))
+  fetch(baseUrl + '?page=api&accion=control&hoja=' + encodeURIComponent(hoja) + '&_ts=' + Date.now(), {cache:'no-store'})
     .then(function(r){ return r.json(); })
     .then(function(r){
       curvaSControlCache = r.success ? (r.data||[]) : [];
@@ -350,7 +350,7 @@ function cargarCronogramaControlYCurva(hoja){
     })
     .catch(function(){ document.getElementById('panelControlObraLista').innerHTML = '<div class="empty-msg">Error cargando control de obra</div>'; });
 
-  fetch(baseUrl + '?page=api&accion=historial&hoja=' + encodeURIComponent(hoja))
+  fetch(baseUrl + '?page=api&accion=historial&hoja=' + encodeURIComponent(hoja) + '&_ts=' + Date.now(), {cache:'no-store'})
     .then(function(r){ return r.json(); })
     .then(function(r){
       curvaSHistorialCache = r.success ? (r.data||[]) : [];
