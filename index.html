@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Dashboard PRESUGOMEZA (Standalone)</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A2124; --card:#0F2C30; --border:#1B4045;
+  --accent:#3FC4C4; --accent2:#147D87; --muted:#6FA8AD; --text:#B9D9DB;
+  --orange:#F0997B; --red:#E8262D;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+#conexionBar{background:var(--card);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#conexionBar input{background:#0D2A2D;border:1.5px solid var(--border);color:#fff;border-radius:8px;padding:8px 12px;font-size:12px}
+#urlInput{flex:1;min-width:220px}
+#userInput{width:160px}
+#passInput{width:130px}
+#conexionBar button{background:var(--accent2);color:white;border:none;border-radius:8px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px}
+#conexionBar button:hover{background:var(--accent);color:#04201f}
+#conexionBar button:disabled{opacity:.5;cursor:not-allowed}
+#estadoConexion{font-size:11px;display:flex;align-items:center;gap:6px}
+#estadoConexion .dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+#estadoConexion.ok .dot{background:#22c55e}
+#estadoConexion.error .dot{background:var(--red)}
+
+#appContent{display:none;max-width:1080px;margin:0 auto;padding:26px 20px 60px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+.logo-block{display:flex;align-items:center;gap:12px}
+.logo-block img{width:42px;height:42px;border-radius:10px;object-fit:cover;background:#0F2C30}
+.brand-title{font-size:17px;font-weight:700;letter-spacing:.3px;color:#fff}
+.brand-title span{color:var(--accent)}
+.brand-sub{font-size:10px;color:var(--muted)}
+.top-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.user-chip{display:flex;align-items:center;gap:8px;background:var(--card);padding:6px 14px 6px 6px;border-radius:20px;border:1px solid var(--border)}
+.user-avatar{width:24px;height:24px;border-radius:50%;background:var(--accent2);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff}
+.btn{border-radius:8px;font-size:12px;font-weight:600;padding:7px 14px;border:1px solid var(--border);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:all .2s;background:transparent;color:var(--text)}
+.btn:hover{background:rgba(63,196,196,.08);border-color:var(--accent)}
+
+.selector-row{display:flex;align-items:center;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.selector-row label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+#selPresupuesto{background:var(--card);color:#fff;border:1px solid var(--border);border-radius:8px;padding:7px 12px;font-size:12px;min-width:240px;max-width:100%}
+
+.cards-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stat-card p.label{font-size:11px;color:var(--muted);margin-bottom:8px}
+.stat-card p.value{font-size:24px;font-weight:600;color:var(--accent)}
+
+.mid-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:14px;margin-bottom:22px}
+@media (max-width:720px){.mid-grid{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+.panel-title{font-size:11px;color:var(--muted);margin-bottom:10px}
+.donut-panel{display:flex;flex-direction:column;align-items:center}
+.donut-panel .panel-title{align-self:flex-start}
+.donut-leg{display:flex;gap:10px;margin-top:8px;font-size:9px;color:#9bbabd;flex-wrap:wrap;justify-content:center}
+
+.section-title{font-size:12px;font-weight:700;margin-bottom:10px;color:#fff}
+.tabla-wrap{background:var(--card);border-radius:12px;border:1px solid var(--border);overflow:hidden;margin-bottom:22px}
+.tabla-hdr{display:grid;grid-template-columns:2fr 1fr 1fr;padding:10px 16px;font-size:10px;color:var(--muted);border-bottom:1px solid var(--border)}
+.tabla-row{display:grid;grid-template-columns:2fr 1fr 1fr;padding:12px 16px;font-size:12px;align-items:center;border-bottom:1px solid #16383D}
+.tabla-row:last-child{border-bottom:none}
+.tabla-row .cliente{color:#9bbabd}
+.tabla-row .total{color:var(--accent)}
+.empty-msg{padding:16px;color:var(--muted);font-size:11px}
+
+.activity-list{display:flex;flex-direction:column;gap:8px}
+.activity-item{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--text)}
+.activity-item .dias{margin-left:auto;flex-shrink:0}
+
+.loading{position:fixed;inset:0;background:rgba(10,33,36,.85);display:none;align-items:center;justify-content:center;z-index:5000}
+.loading.show{display:flex}
+.spinner{width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast-container{position:fixed;bottom:20px;right:16px;z-index:6000}
+.toast{background:var(--card);border:1px solid var(--border);color:#fff;padding:9px 14px;border-radius:6px;margin-top:7px;font-size:11px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.toast.error{border-color:#E8262D;color:#ff8a8a}
+.toast.success{border-color:#16a34a}
+.placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;color:var(--muted);text-align:center;gap:10px}
+.placeholder i{font-size:34px;color:#1B4045}
+</style>
+</head>
+<body>
+
+<div id="conexionBar">
+  <input type="text" id="urlInput" placeholder="URL del sistema (https://script.google.com/macros/s/.../exec)">
+  <input type="text" id="userInput" placeholder="Usuario">
+  <input type="password" id="passInput" placeholder="Contraseña" onkeydown="if(event.key==='Enter') conectar()">
+  <label style="font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap"><input type="checkbox" id="chkRecordarPass"> Recordar en este equipo</label>
+  <button id="btnConectar" onclick="conectar()"><i class="bi bi-plug"></i> Conectar</button>
+  <div id="estadoConexion"><span class="dot"></span><span id="estadoTexto">Sin conectar</span></div>
+</div>
+
+<div class="placeholder" id="placeholderInicial">
+  <i class="bi bi-bar-chart-line"></i>
+  <div>Pega la URL de tu sistema, tu usuario y contraseña, y dale <strong>Conectar</strong>.</div>
+</div>
+
+<div id="appContent">
+  <div class="topbar">
+    <div class="logo-block">
+      <div>
+        <div class="brand-title">PRESU<span>GOMEZA</span></div>
+        <div class="brand-sub">Costos y Presupuestos — Dashboard</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="user-chip">
+        <span class="user-avatar" id="userAvatar">—</span>
+        <span id="userNombre" style="font-size:12px">—</span>
+      </div>
+      <button class="btn" onclick="cargarDashboard()"><i class="bi bi-arrow-clockwise"></i> Actualizar</button>
+      <button class="btn" onclick="desconectar()"><i class="bi bi-box-arrow-right"></i> Desconectar</button>
+    </div>
+  </div>
+
+  <div class="selector-row">
+    <label>Presupuesto:</label>
+    <select id="selPresupuesto" onchange="onCambioSelector()">
+      <option value="">Todos los presupuestos</option>
+    </select>
+  </div>
+
+  <div class="cards-grid" id="cardsGrid"></div>
+
+  <div class="mid-grid">
+    <div class="panel">
+      <div class="panel-title" id="tituloTop5">Top 5 presupuestos por monto</div>
+      <div id="panelTop"></div>
+    </div>
+    <div class="panel donut-panel">
+      <div class="panel-title">Presupuestos por estado</div>
+      <svg id="panelDonut" viewBox="0 0 100 100" style="width:100px;height:100px"></svg>
+      <div class="donut-leg" id="panelDonutLeg"></div>
+    </div>
+  </div>
+
+  <div class="section-title" id="tituloTabla">Proyectos en ejecución</div>
+  <div class="tabla-wrap" id="panelTabla"></div>
+
+  <div id="bloqueCronoControl" style="display:none">
+    <div class="mid-grid">
+      <div class="panel">
+        <div class="panel-title">Avance de Cronograma</div>
+        <div id="panelCronogramaResumen"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Últimos registros de Control de Obra</div>
+        <div id="panelControlLista"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Presupuestos sin actualizar</div>
+  <div class="activity-list" id="panelActividad"></div>
+</div>
+
+<div class="loading" id="loading"><div class="spinner"></div></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+var sesionActual = null;
+var presupuestosCache = [];
+var baseUrl = '';
+
+function showLoading(s){ document.getElementById('loading').classList.toggle('show', !!s); }
+function toast(msg, type){
+  type = type || 'info';
+  var d = document.createElement('div');
+  d.className = 'toast' + (type!=='info' ? ' '+type : '');
+  d.textContent = msg;
+  document.getElementById('toastContainer').appendChild(d);
+  setTimeout(function(){ d.remove(); }, 4000);
+}
+function formatNumber(n){
+  n = parseFloat(n)||0;
+  return n.toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function setEstadoConexion(estado, texto){
+  var el = document.getElementById('estadoConexion');
+  el.className = estado ? estado : '';
+  document.getElementById('estadoTexto').textContent = texto;
+}
+
+/* Recordar la última URL/usuario usados, para no tener que escribirlos siempre */
+(function(){
+  try{
+    var guardado = localStorage.getItem('presugomeza_standalone_conexion');
+    if(guardado){
+      var d = JSON.parse(guardado);
+      document.getElementById('urlInput').value = d.url || '';
+      document.getElementById('userInput').value = d.usuario || '';
+      if(d.pass){
+        document.getElementById('passInput').value = d.pass;
+        document.getElementById('chkRecordarPass').checked = true;
+      }
+    }
+  }catch(e){}
+})();
+
+/* ══ CONEXIÓN VIA FETCH() AL ENDPOINT page=api ══ */
+function conectar(){
+  var url = document.getElementById('urlInput').value.trim().replace(/\/+$/,'');
+  var usuario = document.getElementById('userInput').value.trim();
+  var pass = document.getElementById('passInput').value.trim();
+  if(!url || !usuario || !pass){
+    toast('Completa la URL, usuario y contraseña','error');
+    return;
+  }
+  baseUrl = url;
+  var btn = document.getElementById('btnConectar');
+  btn.disabled = true;
+  setEstadoConexion('', 'Conectando...');
+  showLoading(true);
+
+  var endpoint = url + '?page=api&accion=login&usuario=' + encodeURIComponent(usuario) + '&pass=' + encodeURIComponent(pass);
+
+  fetch(endpoint)
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      showLoading(false);
+      btn.disabled = false;
+      if(r.success){
+        sesionActual = r.sesion;
+        setEstadoConexion('ok', 'Conectado');
+        try{
+          var recordarPass = document.getElementById('chkRecordarPass').checked;
+          localStorage.setItem('presugomeza_standalone_conexion', JSON.stringify({url:url, usuario:usuario, pass: recordarPass ? pass : ''}));
+        }catch(e){}
+        iniciarDashboard();
+      } else {
+        setEstadoConexion('error', 'Error de login');
+        toast(r.message || 'Usuario o contraseña incorrectos','error');
+      }
+    })
+    .catch(function(e){
+      showLoading(false);
+      btn.disabled = false;
+      setEstadoConexion('error', 'Sin conexión');
+      toast('No se pudo conectar. Revisa la URL. Detalle: '+e.message,'error');
+    });
+}
+
+function desconectar(){
+  sesionActual = null;
+  document.getElementById('appContent').style.display='none';
+  document.getElementById('placeholderInicial').style.display='flex';
+  setEstadoConexion('', 'Sin conectar');
+}
+
+function iniciarDashboard(){
+  document.getElementById('placeholderInicial').style.display='none';
+  document.getElementById('appContent').style.display='block';
+  document.getElementById('userNombre').textContent = sesionActual.nombre || sesionActual.usuario || '—';
+  var iniciales = (sesionActual.nombre||sesionActual.usuario||'—').split(' ').filter(Boolean).slice(0,2).map(function(p){return p[0];}).join('').toUpperCase();
+  document.getElementById('userAvatar').textContent = iniciales || '—';
+  cargarDashboard();
+}
+
+/* ══ CARGA DE DATOS VIA FETCH() ══ */
+function cargarDashboard(){
+  if(!sesionActual || !baseUrl) return;
+  showLoading(true);
+  var endpoint = baseUrl + '?page=api&accion=presupuestos&rol=' + encodeURIComponent(sesionActual.rol||'') + '&usuario=' + encodeURIComponent(sesionActual.usuario||'');
+  fetch(endpoint)
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      showLoading(false);
+      if(r.success){
+        presupuestosCache = r.data || [];
+        poblarSelector(presupuestosCache);
+        renderDashboard(presupuestosCache);
+      } else {
+        toast('Error cargando presupuestos: '+(r.message||''),'error');
+      }
+    })
+    .catch(function(e){
+      showLoading(false);
+      toast('Error de conexión: '+e.message,'error');
+    });
+}
+
+function poblarSelector(lista){
+  var sel = document.getElementById('selPresupuesto');
+  var actual = sel.value;
+  sel.innerHTML = '<option value="">Todos los presupuestos</option>' +
+    lista.filter(function(p){ return (p.estado||'En elaboración')!=='Archivado'; })
+      .map(function(p){ return '<option value="'+p.hoja+'">'+(p.obra||p.hoja)+'</option>'; }).join('');
+  if(actual && [...sel.options].some(function(o){return o.value===actual;})) sel.value = actual;
+}
+
+function onCambioSelector(){
+  renderDashboard(presupuestosCache);
+  var hojaSel = document.getElementById('selPresupuesto').value;
+  var bloque = document.getElementById('bloqueCronoControl');
+  if(hojaSel){
+    bloque.style.display = 'block';
+    cargarCronogramaYControl(hojaSel);
+  } else {
+    bloque.style.display = 'none';
+  }
+}
+
+function cargarCronogramaYControl(hoja){
+  document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">Cargando...</div>';
+  document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">Cargando...</div>';
+
+  fetch(baseUrl + '?page=api&accion=cronograma&hoja=' + encodeURIComponent(hoja))
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if(r.success) renderCronogramaResumen(r.tareas || []);
+      else document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">'+(r.message||'Sin cronograma')+'</div>';
+    })
+    .catch(function(){ document.getElementById('panelCronogramaResumen').innerHTML = '<div class="empty-msg">Error cargando cronograma</div>'; });
+
+  fetch(baseUrl + '?page=api&accion=control&hoja=' + encodeURIComponent(hoja))
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if(r.success) renderControlLista(r.data || []);
+      else document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">'+(r.message||'Sin registros')+'</div>';
+    })
+    .catch(function(){ document.getElementById('panelControlLista').innerHTML = '<div class="empty-msg">Error cargando control de obra</div>'; });
+}
+
+function renderCronogramaResumen(tareas){
+  var el = document.getElementById('panelCronogramaResumen');
+  var partidas = tareas.filter(function(t){ return t.nivel === 4; });
+  if(!partidas.length){ el.innerHTML = '<div class="empty-msg">Sin cronograma cargado para este presupuesto.</div>'; return; }
+  var completadas = partidas.filter(function(t){ return t.estado === 'Completado'; }).length;
+  var enProceso   = partidas.filter(function(t){ return t.estado === 'En proceso'; }).length;
+  var retrasadas  = partidas.filter(function(t){ return t.estado === 'Retrasado'; }).length;
+  var noIniciadas = partidas.filter(function(t){ return !t.estado || t.estado === 'No iniciado'; }).length;
+  var avgAvance   = partidas.reduce(function(s,t){ return s+(parseFloat(t.avance)||0); },0) / partidas.length;
+  el.innerHTML =
+    '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px">'
+    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Avance promedio</p><p class="value" style="font-size:18px">'+avgAvance.toFixed(1)+'%</p></div>'
+    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Completadas</p><p class="value" style="font-size:18px;color:#22c55e">'+completadas+'</p></div>'
+    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">En proceso</p><p class="value" style="font-size:18px">'+enProceso+'</p></div>'
+    +'<div class="stat-card" style="padding:10px"><p class="label" style="margin-bottom:4px">Retrasadas</p><p class="value" style="font-size:18px;color:var(--orange)">'+retrasadas+'</p></div>'
+    +'</div>'
+    +'<div style="font-size:10px;color:var(--muted)">'+noIniciadas+' partida(s) sin iniciar de '+partidas.length+' totales</div>';
+}
+
+function renderControlLista(registros){
+  var el = document.getElementById('panelControlLista');
+  if(!registros.length){ el.innerHTML = '<div class="empty-msg">Sin registros de control de obra aún.</div>'; return; }
+  el.innerHTML = registros.slice(0,6).map(function(r){
+    var color = (parseFloat(r.avanceAcum)||0) >= 100 ? '#22c55e' : 'var(--accent)';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #16383D;font-size:11.5px">'
+      +'<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%">'+(r.descripcion||r.codPartida)+'</span>'
+      +'<span style="color:'+color+';font-weight:700">'+(parseFloat(r.avanceAcum)||0).toFixed(1)+'%</span>'
+      +'</div>';
+  }).join('');
+}
+
+/* ══ RENDER (idéntico al de la versión integrada al sistema) ══ */
+function renderDashboard(lista){
+  var hojaSel = document.getElementById('selPresupuesto').value;
+  var visibles = lista.filter(function(p){ return (p.estado||'En elaboración')!=='Archivado'; });
+  var enfoque = hojaSel ? visibles.filter(function(p){ return p.hoja===hojaSel; }) : visibles;
+
+  renderCards(enfoque, !!hojaSel);
+  renderTop5(enfoque, !!hojaSel);
+  renderDonut(enfoque);
+  renderTabla(enfoque, !!hojaSel);
+  renderActividad(enfoque);
+}
+
+function renderCards(lista, esUnico){
+  var sim = (lista[0] && lista[0].moneda) || 'S/';
+  var total = lista.reduce(function(s,p){ return s+(p.total||0); },0);
+  var enEjecucion = lista.filter(function(p){ return p.estado==='En ejecución'; });
+  var enElaboracion = lista.filter(function(p){ return (p.estado||'En elaboración')==='En elaboración'; });
+
+  var html;
+  if(esUnico && lista.length){
+    var p = lista[0];
+    html =
+      '<div class="stat-card"><p class="label">Presupuesto</p><p class="value" style="font-size:16px">'+(p.obra||p.hoja)+'</p></div>'
+      +'<div class="stat-card"><p class="label">Total</p><p class="value">'+sim+' '+formatNumber(p.total||0)+'</p></div>'
+      +'<div class="stat-card"><p class="label">Estado</p><p class="value" style="font-size:16px">'+(p.estado||'En elaboración')+'</p></div>';
+  } else {
+    html =
+      '<div class="stat-card"><p class="label">Presupuesto total</p><p class="value">'+sim+' '+formatNumber(total)+'</p></div>'
+      +'<div class="stat-card"><p class="label">En ejecución</p><p class="value">'+enEjecucion.length+'</p></div>'
+      +'<div class="stat-card"><p class="label">En elaboración</p><p class="value">'+enElaboracion.length+'</p></div>';
+  }
+  document.getElementById('cardsGrid').innerHTML = html;
+}
+
+function renderTop5(lista, esUnico){
+  document.getElementById('tituloTop5').textContent = esUnico ? 'Detalle del presupuesto' : 'Top 5 presupuestos por monto';
+  var top5 = lista.slice().sort(function(a,b){ return (b.total||0)-(a.total||0); }).slice(0, esUnico?1:5);
+  var maxTop = top5.length ? (top5[0].total||0) : 1;
+  var sim = (lista[0] && lista[0].moneda) || 'S/';
+  document.getElementById('panelTop').innerHTML = top5.length ? top5.map(function(p){
+    var pct = maxTop>0 ? Math.round((p.total||0)/maxTop*100) : 0;
+    return '<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text);margin-bottom:3px"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px">'+(p.obra||p.hoja)+'</span><span>'+sim+' '+formatNumber(p.total||0)+'</span></div><div style="height:5px;background:var(--border);border-radius:3px;overflow:hidden"><div style="height:100%;width:'+pct+'%;background:var(--accent)"></div></div></div>';
+  }).join('') : '<div class="empty-msg">Sin presupuestos aún.</div>';
+}
+
+function renderDonut(lista){
+  var enEjecucion = lista.filter(function(p){ return p.estado==='En ejecución'; }).length;
+  var enElaboracion = lista.filter(function(p){ return (p.estado||'En elaboración')==='En elaboración'; }).length;
+  var counts = { 'En ejecución': enEjecucion, 'En elaboración': enElaboracion };
+  var total = enEjecucion + enElaboracion;
+  var circ = 238.7, offset = 0, colores = { 'En ejecución':'#3FC4C4', 'En elaboración':'#F0997B' };
+  var svg = '<circle cx="50" cy="50" r="38" fill="none" stroke="#1B4045" stroke-width="12"/>';
+  Object.keys(counts).forEach(function(k){
+    var frac = total>0 ? counts[k]/total : 0;
+    var len = frac*circ;
+    svg += '<circle cx="50" cy="50" r="38" fill="none" stroke="'+colores[k]+'" stroke-width="12" stroke-dasharray="'+len+' '+circ+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 50 50)"/>';
+    offset += len;
+  });
+  document.getElementById('panelDonut').innerHTML = svg;
+  document.getElementById('panelDonutLeg').innerHTML = Object.keys(counts).map(function(k){
+    return '<span><span style="display:inline-block;width:7px;height:7px;background:'+colores[k]+';border-radius:2px;margin-right:3px"></span>'+k+' ('+counts[k]+')</span>';
+  }).join('');
+}
+
+function renderTabla(lista, esUnico){
+  document.getElementById('tituloTabla').textContent = esUnico ? 'Proyecto seleccionado' : 'Proyectos en ejecución';
+  var mostrar = esUnico ? lista : lista.filter(function(p){ return p.estado==='En ejecución'; });
+  var sim = (lista[0] && lista[0].moneda) || 'S/';
+  var wrap = document.getElementById('panelTabla');
+  if(!mostrar.length){
+    wrap.innerHTML = '<div class="empty-msg">'+(esUnico?'Sin datos.':'No tienes presupuestos en ejecución.')+'</div>';
+    return;
+  }
+  wrap.innerHTML =
+    '<div class="tabla-hdr"><span>Proyecto</span><span>Cliente</span><span>Total</span></div>'
+    + mostrar.map(function(p){
+      return '<div class="tabla-row"><span>'+(p.obra||p.hoja)+'</span><span class="cliente">'+(p.cliente||'—')+'</span><span class="total">'+sim+' '+formatNumber(p.total||0)+'</span></div>';
+    }).join('');
+}
+
+function renderActividad(lista){
+  var hoy = Date.now();
+  var conDias = lista.filter(function(p){ return p.fechaModif; }).map(function(p){
+    var dias = Math.floor((hoy - new Date(p.fechaModif).getTime()) / 86400000);
+    return { p:p, dias:dias };
+  }).filter(function(x){ return x.dias >= 3; })
+    .sort(function(a,b){ return b.dias - a.dias; })
+    .slice(0,5);
+  var el = document.getElementById('panelActividad');
+  if(!conDias.length){
+    el.innerHTML = '<div class="empty-msg">Todos tus presupuestos están al día.</div>';
+    return;
+  }
+  el.innerHTML = conDias.map(function(x){
+    var color = x.dias >= 15 ? '#F0997B' : '#6FA8AD';
+    return '<div class="activity-item"><i class="bi bi-clock-history" style="color:'+color+'"></i>'+(x.p.obra||x.p.hoja)+' <span class="dias" style="color:'+color+'">'+x.dias+' días sin actualizar</span></div>';
+  }).join('');
+}
+</script>
+</body>
+</html>
